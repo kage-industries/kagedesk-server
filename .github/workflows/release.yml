@@ -1,0 +1,41 @@
+# Builds and tests the server on each push. A tag such as kage-2.4.2375 also makes a release,
+# which Kage downloads. The tag has the version that the build prints.
+name: Release
+
+on:
+  push:
+    branches: [kage]
+    tags: [kage-*]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The version counts the commits.
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build
+        run: |
+          # The compiler needs more memory than it gets by default.
+          printf 'org.gradle.jvmargs=-Xmx2g\nkotlin.daemon.jvmargs=-Xmx4g\n' >gradle.properties
+          ./gradlew --console=plain ktlintCheck :server:test :server:shadowJar
+          ls server/build/*.jar
+          mv server/build/Suwayomi-Server-*.jar suwayomi.jar
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum suwayomi.jar >sha256sums.txt
+          gh release create "$GITHUB_REF_NAME" suwayomi.jar sha256sums.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "The server inside Kage, built from this tag."
