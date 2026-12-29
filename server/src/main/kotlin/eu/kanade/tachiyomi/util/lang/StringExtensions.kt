@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.util.lang
 
-import net.greypanther.natsort.CaseInsensitiveSimpleNaturalComparator
 import kotlin.math.floor
 
 /**
@@ -32,14 +31,6 @@ fun String.truncateCenter(
     val pieceLength: Int = floor((count - replacement.length).div(2.0)).toInt()
 
     return "${take(pieceLength)}$replacement${takeLast(pieceLength)}"
-}
-
-/**
- * Case-insensitive natural comparator for strings.
- */
-fun String.compareToCaseInsensitiveNaturalOrder(other: String): Int {
-    val comparator = CaseInsensitiveSimpleNaturalComparator.getInstance<String>()
-    return comparator.compare(this, other)
 }
 
 /**

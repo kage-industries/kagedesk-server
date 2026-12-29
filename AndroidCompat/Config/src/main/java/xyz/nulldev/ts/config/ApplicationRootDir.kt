@@ -7,14 +7,6 @@ package xyz.nulldev.ts.config
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import ca.gosyer.appdirs.AppDirs
-
-const val CONFIG_PREFIX = "suwayomi.tachidesk.config"
-
+/** Where everything is kept, given to Java as `-Dsuwayomi.rootDir=<folder>`. */
 val ApplicationRootDir: String
-    get(): String {
-        return System.getProperty(
-            "$CONFIG_PREFIX.server.rootDir",
-            AppDirs { appName = "Tachidesk" }.getUserDataDir(),
-        )
-    }
+    get() = requireNotNull(System.getProperty("suwayomi.rootDir")) { "Missing setting \"suwayomi.rootDir\"" }

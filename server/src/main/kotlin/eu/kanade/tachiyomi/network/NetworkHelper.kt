@@ -12,21 +12,13 @@ import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import suwayomi.tachidesk.manga.impl.util.source.GetSource
+import java.io.File
 import java.net.CookieHandler
 import java.net.CookieManager
 import java.net.CookiePolicy
-import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
 class NetworkHelper(
@@ -48,23 +40,9 @@ class NetworkHelper(
     }
     // Tachidesk <--
 
-    private val userAgent =
-        MutableStateFlow(
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        )
-    val userAgentFlow = userAgent.asStateFlow()
-
-    fun defaultUserAgentProvider(): String = userAgent.value
-
-    init {
-        @OptIn(DelicateCoroutinesApi::class)
-        userAgent
-            .drop(1)
-            .onEach {
-                GetSource.unregisterAllSources() // need to reset the headers
-            }.launchIn(GlobalScope)
-    }
+    fun defaultUserAgentProvider(): String =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
     private val baseClientBuilder: OkHttpClient.Builder
         get() {
@@ -77,7 +55,7 @@ class NetworkHelper(
                     .callTimeout(2, TimeUnit.MINUTES)
                     .cache(
                         Cache(
-                            directory = Files.createTempDirectory("tachidesk_network_cache").toFile(),
+                            directory = File(System.getProperty("java.io.tmpdir"), "suwayomi_network"),
                             maxSize = 5L * 1024 * 1024, // 5 MiB
                         ),
                     ).addInterceptor(UncaughtExceptionInterceptor())
@@ -100,7 +78,7 @@ class NetworkHelper(
             // }
 
             builder.addInterceptor(
-                CloudflareInterceptor(setUserAgent = { userAgent.value = it }),
+                CloudflareInterceptor(),
             )
 
             // when (preferences.dohProvider().get()) {

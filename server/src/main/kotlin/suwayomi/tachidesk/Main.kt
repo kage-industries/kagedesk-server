@@ -7,13 +7,21 @@ package suwayomi.tachidesk
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import suwayomi.tachidesk.graphql.server.GraphQLSchemaProvider
-import suwayomi.tachidesk.server.JavalinSetup.javalinSetup
-import suwayomi.tachidesk.server.applicationSetup
+import eu.kanade.tachiyomi.network.NetworkHelper
+import io.github.oshai.kotlinlogging.KotlinLogging
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+import xyz.nulldev.ts.config.ApplicationRootDir
+import kotlin.io.path.Path
 
+/** Starts the server and returns when it is ready. It keeps running on its own threads. */
 fun main() {
-    // Trigger graphql schema generation as early as possible, takes multiple seconds, delaying the javalin startup otherwise
-    GraphQLSchemaProvider.init()
-    applicationSetup()
-    javalinSetup()
+    val port = setting("port").toInt()
+    startAndroid()
+    val extensions = Extensions(Path(ApplicationRootDir, "extensions"), Injekt.get<NetworkHelper>().client)
+    startHttp(port, setting("password"), routes(extensions))
+    KotlinLogging.logger {}.info { "Ready on port $port" }
 }
+
+/** A setting, given to Java as `-Dsuwayomi.<name>=<value>`. */
+private fun setting(name: String): String = requireNotNull(System.getProperty("suwayomi.$name")) { "Missing setting \"suwayomi.$name\"" }

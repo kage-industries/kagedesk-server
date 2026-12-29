@@ -1,8 +1,19 @@
 > [!NOTE]
 > This is the server inside [Kage](https://github.com/kage-industries/kage), a fork of
 > [Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server). The `kage` branch keeps only what
-> runs Tachiyomi extensions, so there is no web page, tracking, sync, backup, OPDS or tray icon.
-> The rest of this file describes the original.
+> runs Tachiyomi extensions, behind a small JSON API. It has no web page, database, library, download
+> queue, tracking, sync or backup. The calls are in
+> [`Routes.kt`](server/src/main/kotlin/suwayomi/tachidesk/Routes.kt), and what goes in and out of
+> them is in [`Models.kt`](server/src/main/kotlin/suwayomi/tachidesk/Models.kt).
+>
+> It listens on 127.0.0.1 only. Every request needs the header `Authorization: Bearer <password>`:
+>
+> ```bash
+> java -Dsuwayomi.rootDir=data -Dsuwayomi.port=4567 -Dsuwayomi.password=secret -jar Suwayomi-Server.jar
+> curl -H 'Authorization: Bearer secret' 'http://127.0.0.1:4567/popular?source=<id>&page=1'
+> ```
+>
+> The rest of this file, and `docs`, describe the original.
 
 
 | Build                                                                                         | Stable                                                                                                                                                                   | Preview                                                                                                                                                                                                                                           | Support Server |

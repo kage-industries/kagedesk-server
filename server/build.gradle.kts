@@ -1,5 +1,4 @@
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
-import java.time.Instant
 
 plugins {
     id(
@@ -35,44 +34,15 @@ dependencies {
     implementation(libs.bundles.okhttp)
     implementation(libs.okio)
 
-    // Javalin api
-    implementation(libs.bundles.javalin)
-    implementation(libs.bundles.jackson)
-
-    // GraphQL
-    implementation(libs.graphql.kotlin.server)
-    implementation(libs.graphql.kotlin.scheme)
-    implementation(libs.graphql.java.scalars)
-
-    // Exposed ORM
-    implementation(libs.bundles.exposed)
-    implementation(libs.postgres)
-    implementation(libs.h2)
-    implementation(libs.hikaricp)
-
-    // Exposed Migrations
-    implementation(libs.exposed.migrations)
-
     // dependencies of Mihon (Tachiyomi) extensions, some are duplicate, keeping it here for reference
     implementation(libs.injekt)
     implementation(libs.okhttp.core)
     implementation(libs.rxjava)
     implementation(libs.jsoup)
 
-    // ComicInfo
+    // XML, which extensions may ask for
     implementation(libs.serialization.xml.core)
     implementation(libs.serialization.xml)
-
-    // Sort
-    implementation(libs.sort)
-
-    // asm for ByteCodeEditor(fixing SimpleDateFormat) (must match Dex2Jar version)
-    implementation(libs.asm)
-
-    // Disk & File
-    implementation(libs.cache4k)
-    implementation(libs.commonscompress)
-    implementation(libs.junrar)
 
     // AES/CBC/PKCS7Padding Cypher provider for zh.copymanga
     implementation(libs.bouncycastle)
@@ -81,45 +51,13 @@ dependencies {
     implementation(projects.androidCompat)
     implementation(projects.androidCompat.config)
 
-    // Settings module
-    implementation(projects.server.serverConfig)
-
     // uncomment to test extensions directly
 //    implementation(fileTree("lib/"))
     implementation(kotlin("script-runtime"))
-
-    testImplementation(libs.mockk)
-
-    implementation(libs.cron4j)
-
-    implementation(libs.cronUtils)
-
-    implementation(libs.jwt)
 }
 
 application {
-    applicationDefaultJvmArgs =
-        listOf(
-            "-Djunrar.extractor.thread-keep-alive-seconds=30",
-        )
     mainClass.set(MainClass)
-}
-
-sourceSets {
-    main {
-        resources {
-            srcDir("src/main/resources")
-            srcDir("build/generated/src/main/resources")
-        }
-        kotlin {
-            srcDir("build/generated/src/main/kotlin")
-        }
-    }
-    test {
-        resources {
-            srcDir("build/generated/src/test/resources")
-        }
-    }
 }
 
 buildConfig {
@@ -130,14 +68,7 @@ buildConfig {
 
     fun quoteWrap(obj: Any): String = """"$obj""""
 
-    buildConfigField("String", "NAME", quoteWrap(rootProject.name))
     buildConfigField("String", "VERSION", quoteWrap(getTachideskVersion()))
-    buildConfigField("String", "REVISION", quoteWrap(getTachideskRevision()))
-    buildConfigField("String", "BUILD_TYPE", quoteWrap(if (System.getenv("ProductBuildType") == "Stable") "Stable" else "Preview"))
-    buildConfigField("long", "BUILD_TIME", Instant.now().epochSecond.toString())
-
-    buildConfigField("String", "GITHUB", quoteWrap("https://github.com/kage-industries/suwayomi"))
-    buildConfigField("String", "DISCORD", quoteWrap("https://discord.gg/DDZdqZWaHA"))
 }
 
 tasks {
@@ -173,11 +104,7 @@ tasks {
     }
 
     test {
-        useJUnitPlatform {
-            if (!project.hasProperty("masstest")) {
-                exclude("**/masstest/*")
-            }
-        }
+        useJUnitPlatform()
         testLogging {
             showStandardStreams = true
             events("passed", "skipped", "failed")
@@ -194,17 +121,5 @@ tasks {
 
     named<Copy>("processResources") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
-    }
-
-    compileKotlin {
-        dependsOn(":server:server-config-generate:generateSettings")
-    }
-
-    processResources {
-        dependsOn(":server:server-config-generate:generateSettings")
-    }
-
-    processTestResources {
-        dependsOn(":server:server-config-generate:generateSettings")
     }
 }
