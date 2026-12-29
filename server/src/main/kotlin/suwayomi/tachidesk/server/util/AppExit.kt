@@ -18,7 +18,6 @@ enum class ExitCode(
     Success(0),
     MutexCheckFailedTachideskRunning(1),
     MutexCheckFailedAnotherAppRunning(2),
-    WebUISetupFailure(3),
     ConfigMigrationFailure(4),
     DbMigrationFailure(5),
     SetupConfFileFailed(6),

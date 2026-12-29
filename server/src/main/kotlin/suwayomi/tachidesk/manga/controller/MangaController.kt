@@ -9,12 +9,7 @@ package suwayomi.tachidesk.manga.controller
 
 import io.javalin.http.HandlerType
 import io.javalin.http.HttpStatus
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.impl.CategoryManga
 import suwayomi.tachidesk.manga.impl.Chapter
 import suwayomi.tachidesk.manga.impl.ChapterDownloadHelper
@@ -22,17 +17,13 @@ import suwayomi.tachidesk.manga.impl.Library
 import suwayomi.tachidesk.manga.impl.Manga
 import suwayomi.tachidesk.manga.impl.Page
 import suwayomi.tachidesk.manga.impl.chapter.getChapterDownloadReadyByIndex
-import suwayomi.tachidesk.manga.impl.sync.KoreaderSyncService
 import suwayomi.tachidesk.manga.model.dataclass.CategoryDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
 import suwayomi.tachidesk.manga.model.dataclass.MangaDataClass
-import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.server.JavalinSetup.Attribute
 import suwayomi.tachidesk.server.JavalinSetup.future
 import suwayomi.tachidesk.server.JavalinSetup.getAttribute
-import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.server.user.requireUser
-import suwayomi.tachidesk.server.user.requireUserWithBasicFallback
 import suwayomi.tachidesk.server.util.formParam
 import suwayomi.tachidesk.server.util.handler
 import suwayomi.tachidesk.server.util.pathParam
@@ -349,27 +340,7 @@ object MangaController {
                 ctx.getAttribute(Attribute.TachideskUser).requireUser()
                 ctx.future {
                     future {
-                        var chapter = getChapterDownloadReadyByIndex(chapterIndex, mangaId)
-                        val syncResult = KoreaderSyncService.checkAndPullProgress(chapter.id)
-
-                        if (syncResult != null) {
-                            if (syncResult.shouldUpdate) {
-                                // Update DB for SILENT and RECEIVE
-                                transaction {
-                                    ChapterTable.update({ ChapterTable.id eq chapter.id }) {
-                                        it[lastPageRead] = syncResult.pageRead
-                                        it[lastReadAt] = syncResult.timestamp
-                                    }
-                                }
-                            }
-                            // For PROMPT, SILENT, and RECEIVE, return the remote progress
-                            chapter =
-                                chapter.copy(
-                                    lastPageRead = syncResult.pageRead,
-                                    lastReadAt = syncResult.timestamp,
-                                )
-                        }
-                        chapter
+                        getChapterDownloadReadyByIndex(chapterIndex, mangaId)
                     }.thenApply { ctx.json(it) }
                 }
             },
@@ -396,12 +367,7 @@ object MangaController {
             },
             behaviorOf = { ctx, mangaId, chapterIndex, read, bookmarked, markPrevRead, lastPageRead ->
                 ctx.getAttribute(Attribute.TachideskUser).requireUser()
-                val chapterId = Chapter.modifyChapter(mangaId, chapterIndex, read, bookmarked, markPrevRead, lastPageRead)
-
-                // Sync with KoreaderSync when progress is updated
-                if (lastPageRead != null || read == true) {
-                    GlobalScope.launch { KoreaderSyncService.pushProgress(chapterId) }
-                }
+                Chapter.modifyChapter(mangaId, chapterIndex, read, bookmarked, markPrevRead, lastPageRead)
 
                 ctx.status(200)
             },
@@ -470,7 +436,6 @@ object MangaController {
             pathParam<Int>("index"),
             queryParam<Boolean?>("updateProgress"),
             queryParam<String?>("format"),
-            queryParam<Boolean?>("opds"),
             documentWith = {
                 withOperation {
                     summary("Get a chapter page")
@@ -479,12 +444,8 @@ object MangaController {
                     )
                 }
             },
-            behaviorOf = { ctx, mangaId, chapterIndex, index, updateProgress, format, opds ->
-                if (opds == true) {
-                    ctx.getAttribute(Attribute.TachideskUser).requireUserWithBasicFallback(ctx)
-                } else {
-                    ctx.getAttribute(Attribute.TachideskUser).requireUser()
-                }
+            behaviorOf = { ctx, mangaId, chapterIndex, index, updateProgress, format ->
+                ctx.getAttribute(Attribute.TachideskUser).requireUser()
 
                 ctx.future {
                     future {
@@ -501,11 +462,7 @@ object MangaController {
                         ctx.result(it.first)
 
                         if (updateProgress == true) {
-                            val chapterId = Chapter.updateChapterProgress(mangaId, chapterIndex, pageNo = index)
-                            // Sync progress with KoreaderSync if chapter update was successful
-                            if (chapterId != -1) {
-                                GlobalScope.launch { KoreaderSyncService.pushProgress(chapterId) }
-                            }
+                            Chapter.updateChapterProgress(mangaId, chapterIndex, pageNo = index)
                         }
                     }
                 }
@@ -529,7 +486,7 @@ object MangaController {
             behaviorOf = { ctx, chapterId, markAsRead ->
                 ctx.getAttribute(Attribute.TachideskUser).requireUser()
                 ctx.disableCompression()
-                val contentType = serverConfig.opdsCbzMimetype.value.mediaType
+                val contentType = "application/vnd.comicbook+zip"
                 if (ctx.method() == HandlerType.HEAD) {
                     ctx.future {
                         future { ChapterDownloadHelper.getCbzMetadataForDownload(chapterId) }

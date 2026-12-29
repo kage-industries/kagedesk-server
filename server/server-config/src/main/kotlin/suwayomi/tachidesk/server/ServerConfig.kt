@@ -25,25 +25,14 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.jetbrains.exposed.v1.core.SortOrder
 import suwayomi.tachidesk.graphql.types.AuthMode
-import suwayomi.tachidesk.graphql.types.CbzMediaType
 import suwayomi.tachidesk.graphql.types.DatabaseType
 import suwayomi.tachidesk.graphql.types.DownloadConversion
-import suwayomi.tachidesk.graphql.types.KoreaderSyncChecksumMethod
-import suwayomi.tachidesk.graphql.types.KoreaderSyncConflictStrategy
-import suwayomi.tachidesk.graphql.types.KoreaderSyncLegacyStrategy
 import suwayomi.tachidesk.graphql.types.SettingsDownloadConversionHeaderType
 import suwayomi.tachidesk.graphql.types.SettingsDownloadConversionType
-import suwayomi.tachidesk.graphql.types.WebUIChannel
-import suwayomi.tachidesk.graphql.types.WebUIFlavor
-import suwayomi.tachidesk.graphql.types.WebUIInterface
-import suwayomi.tachidesk.manga.impl.backup.BackupFlags
-import suwayomi.tachidesk.manga.impl.backup.proto.models.BackupSettingsDownloadConversionHeaderType
-import suwayomi.tachidesk.manga.impl.backup.proto.models.BackupSettingsDownloadConversionType
 import suwayomi.tachidesk.manga.impl.extension.repoMatchRegex
 import suwayomi.tachidesk.server.settings.BooleanSetting
 import suwayomi.tachidesk.server.settings.DisableableDoubleSetting
 import suwayomi.tachidesk.server.settings.DisableableIntSetting
-import suwayomi.tachidesk.server.settings.DoubleSetting
 import suwayomi.tachidesk.server.settings.DurationSetting
 import suwayomi.tachidesk.server.settings.EnumSetting
 import suwayomi.tachidesk.server.settings.IntSetting
@@ -54,7 +43,6 @@ import suwayomi.tachidesk.server.settings.PathSetting
 import suwayomi.tachidesk.server.settings.SettingGroup
 import suwayomi.tachidesk.server.settings.SettingsRegistry
 import suwayomi.tachidesk.server.settings.StringSetting
-import suwayomi.tachidesk.server.util.Platform
 import uy.kohesive.injekt.injectLazy
 import xyz.nulldev.ts.config.GlobalConfigManager
 import xyz.nulldev.ts.config.SystemPropertyOverridableConfigModule
@@ -157,60 +145,6 @@ class ServerConfig(
         privacySafe = false,
         defaultValue = "",
         excludeFromBackup = true,
-    )
-
-    val webUIFlavor: MutableStateFlow<WebUIFlavor> by EnumSetting(
-        protoNumber = 9,
-        group = SettingGroup.WEB_UI,
-        privacySafe = true,
-        defaultValue = WebUIFlavor.WEBUI,
-        enumClass = WebUIFlavor::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("suwayomi.tachidesk.graphql.types.WebUIFlavor")),
-    )
-
-    val initialOpenInBrowserEnabled: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 10,
-        group = SettingGroup.WEB_UI,
-        privacySafe = true,
-        defaultValue = true,
-        description = "Open client on startup",
-    )
-
-    val webUIInterface: MutableStateFlow<WebUIInterface> by EnumSetting(
-        protoNumber = 11,
-        group = SettingGroup.WEB_UI,
-        privacySafe = true,
-        defaultValue = WebUIInterface.BROWSER,
-        enumClass = WebUIInterface::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("suwayomi.tachidesk.graphql.types.WebUIInterface")),
-    )
-
-    val electronPath: MutableStateFlow<String> by PathSetting(
-        protoNumber = 12,
-        group = SettingGroup.WEB_UI,
-        privacySafe = false,
-        defaultValue = "",
-        mustExist = true,
-        excludeFromBackup = true,
-    )
-
-    val webUIChannel: MutableStateFlow<WebUIChannel> by EnumSetting(
-        protoNumber = 13,
-        group = SettingGroup.WEB_UI,
-        privacySafe = true,
-        defaultValue = WebUIChannel.STABLE,
-        enumClass = WebUIChannel::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("suwayomi.tachidesk.graphql.types.WebUIChannel")),
-    )
-
-    val webUIUpdateCheckInterval: MutableStateFlow<Double> by DisableableDoubleSetting(
-        protoNumber = 14,
-        group = SettingGroup.WEB_UI,
-        privacySafe = true,
-        defaultValue = 23.hours.inWholeHours.toDouble(),
-        min = 0.0,
-        max = 23.0,
-        description = "Time in hours",
     )
 
     val downloadAsCbz: MutableStateFlow<Boolean> by BooleanSetting(
@@ -425,13 +359,6 @@ class ServerConfig(
             ),
     )
 
-    val systemTrayEnabled: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 34,
-        group = SettingGroup.MISC,
-        privacySafe = true,
-        defaultValue = true,
-    )
-
     val maxLogFiles: MutableStateFlow<Int> by IntSetting(
         protoNumber = 35,
         group = SettingGroup.MISC,
@@ -458,42 +385,6 @@ class ServerConfig(
         defaultValue = "100mb",
         pattern = logbackSizePattern,
         description = "Maximum log folder size - values: 1 (bytes), 1KB (kilobytes), 1MB (megabytes), 1GB (gigabytes)",
-    )
-
-    val backupPath: MutableStateFlow<String> by PathSetting(
-        protoNumber = 38,
-        group = SettingGroup.BACKUP,
-        privacySafe = false,
-        defaultValue = "",
-        mustExist = true,
-        excludeFromBackup = true,
-    )
-
-    val backupTime: MutableStateFlow<String> by StringSetting(
-        protoNumber = 39,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = "00:00",
-        pattern = "^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$".toRegex(),
-        description = "Daily backup time (HH:MM) ; range: [00:00, 23:59]",
-    )
-
-    val backupInterval: MutableStateFlow<Int> by DisableableIntSetting(
-        protoNumber = 40,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = 1,
-        min = 0,
-        description = "Time in days",
-    )
-
-    val backupTTL: MutableStateFlow<Int> by DisableableIntSetting(
-        protoNumber = 41,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = 14.days.inWholeDays.toInt(),
-        min = 0,
-        description = "Backup retention in days",
     )
 
     val localSourcePath: MutableStateFlow<String> by PathSetting(
@@ -552,60 +443,6 @@ class ServerConfig(
         defaultValue = false,
     )
 
-    val opdsUseBinaryFileSizes: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 49,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = false,
-        description = "Display file size in binary (KiB, MiB, GiB) instead of decimal (KB, MB, GB)",
-    )
-
-    val opdsItemsPerPage: MutableStateFlow<Int> by IntSetting(
-        protoNumber = 50,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = 100,
-        min = 10,
-        max = 5000,
-    )
-
-    val opdsEnablePageReadProgress: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 51,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = true,
-    )
-
-    val opdsMarkAsReadOnDownload: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 52,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = false,
-    )
-
-    val opdsShowOnlyUnreadChapters: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 53,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = false,
-    )
-
-    val opdsShowOnlyDownloadedChapters: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 54,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = false,
-    )
-
-    val opdsChapterSortOrder: MutableStateFlow<SortOrder> by EnumSetting(
-        protoNumber = 55,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = SortOrder.DESC,
-        enumClass = SortOrder::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("org.jetbrains.exposed.v1.core.SortOrder")),
-    )
-
     val authMode: MutableStateFlow<AuthMode> by EnumSetting(
         protoNumber = 56,
         group = SettingGroup.AUTH,
@@ -625,11 +462,6 @@ class ServerConfig(
             SettingsRegistry.PartialTypeInfo(
                 specificType = "List<SettingsDownloadConversionType>",
                 interfaceType = "List<SettingsDownloadConversion>",
-                backupType = "List<BackupSettingsDownloadConversionType>",
-                imports =
-                    listOf(
-                        "suwayomi.tachidesk.manga.impl.backup.proto.models.BackupSettingsDownloadConversionType",
-                    ),
                 convertToGqlType = { value ->
                     @Suppress("UNCHECKED_CAST")
                     val castedValue = value as Map<String, DownloadConversion>
@@ -667,26 +499,6 @@ class ServerConfig(
                             )
                     }
                 },
-                convertToBackupType = { value ->
-                    @Suppress("UNCHECKED_CAST")
-                    val castedValue = value as Map<String, DownloadConversion>
-
-                    castedValue.map {
-                        BackupSettingsDownloadConversionType(
-                            it.key,
-                            it.value.target,
-                            it.value.compressionLevel,
-                            it.value.callTimeout,
-                            it.value.connectTimeout,
-                            it.value.headers?.map { header ->
-                                BackupSettingsDownloadConversionHeaderType(
-                                    header.key,
-                                    header.value,
-                                )
-                            },
-                        )
-                    }
-                },
             ),
         description =
             """
@@ -709,171 +521,7 @@ class ServerConfig(
         defaultValue = "suwayomi-server-api",
     )
 
-    @Deprecated("Moved to preference store. User is supposed to use a login/logout mutation")
-    val koreaderSyncServerUrl: MutableStateFlow<String> by MigratedConfigValue(
-        protoNumber = 59,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = false,
-        defaultValue = "https://sync.koreader.rocks/",
-        deprecated = SettingsRegistry.SettingDeprecated.Migrate.Config(
-            replaceWith = "MOVE TO PREFERENCES",
-            message = "Moved to preference store. User is supposed to use a login/logout mutation",
-            migrateConfig = { value, config ->
-                val koreaderPreferences = application.getSharedPreferences("koreader_sync", Context.MODE_PRIVATE)
-                koreaderPreferences.edit().putString("server_address", value.unwrapped() as? String).apply()
-
-                config
-            }
-        ),
-    )
-
-    @Deprecated("Moved to preference store. User is supposed to use a login/logout mutation")
-    val koreaderSyncUsername: MutableStateFlow<String> by MigratedConfigValue(
-        protoNumber = 60,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = false,
-        defaultValue = "",
-        deprecated = SettingsRegistry.SettingDeprecated.Migrate.Config(
-            replaceWith = "MOVE TO PREFERENCES",
-            message = "Moved to preference store. User is supposed to use a login/logout mutation",
-            migrateConfig = { value, config ->
-                val koreaderPreferences = application.getSharedPreferences("koreader_sync", Context.MODE_PRIVATE)
-                koreaderPreferences.edit().putString("username", value.unwrapped() as? String).apply()
-
-                config
-            }
-        ),
-    )
-
-    @Deprecated("Moved to preference store. User is supposed to use a login/logout mutation")
-    val koreaderSyncUserkey: MutableStateFlow<String> by MigratedConfigValue(
-        protoNumber = 61,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = false,
-        defaultValue = "",
-        deprecated = SettingsRegistry.SettingDeprecated.Migrate.Config(
-            replaceWith = "MOVE TO PREFERENCES",
-            message = "Moved to preference store. User is supposed to use a login/logout mutation",
-            migrateConfig = { value, config ->
-                val koreaderPreferences = application.getSharedPreferences("koreader_sync", Context.MODE_PRIVATE)
-                koreaderPreferences.edit().putString("user_key", value.unwrapped() as? String).apply()
-
-                config
-            }
-        ),
-    )
-
-    @Deprecated("Moved to preference store. Is supposed to be random and gets auto generated")
-    val koreaderSyncDeviceId: MutableStateFlow<String> by MigratedConfigValue(
-        protoNumber = 62,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = false,
-        defaultValue = "",
-        deprecated = SettingsRegistry.SettingDeprecated.Migrate.Config(
-            replaceWith = "MOVE TO PREFERENCES",
-            message = "Moved to preference store. Is supposed to be random and gets auto generated",
-            migrateConfig = { value, config ->
-                val koreaderPreferences = application.getSharedPreferences("koreader_sync", Context.MODE_PRIVATE)
-                koreaderPreferences.edit().putString("device_id", value.unwrapped() as? String).apply()
-
-                config
-            }
-        ),
-    )
-
-    val koreaderSyncChecksumMethod: MutableStateFlow<KoreaderSyncChecksumMethod> by EnumSetting(
-        protoNumber = 63,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = true,
-        defaultValue = KoreaderSyncChecksumMethod.BINARY,
-        enumClass = KoreaderSyncChecksumMethod::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("suwayomi.tachidesk.graphql.types.KoreaderSyncChecksumMethod")),
-    )
-
     @Suppress("DEPRECATION")
-    @Deprecated("Use koreaderSyncStrategyForward and koreaderSyncStrategyBackward instead")
-    val koreaderSyncStrategy: MutableStateFlow<KoreaderSyncLegacyStrategy> by MigratedConfigValue(
-        protoNumber = 64,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = true,
-        defaultValue = KoreaderSyncLegacyStrategy.DISABLED,
-        typeInfo =
-            SettingsRegistry.PartialTypeInfo(
-                imports = listOf("suwayomi.tachidesk.graphql.types.KoreaderSyncLegacyStrategy"),
-            ),
-        deprecated =
-        SettingsRegistry.SettingDeprecated.Migrate.Config(
-            replaceWith = "koreaderSyncStrategyForward, koreaderSyncStrategyBackward",
-            message = "Replaced with koreaderSyncStrategyForward and koreaderSyncStrategyBackward",
-            migrateConfig = { value, config ->
-                val oldStrategy = (value.unwrapped() as? String)?.uppercase()
-
-                val (forward, backward) =
-                    when (oldStrategy) {
-                        "PROMPT" -> "PROMPT" to "PROMPT"
-                        "SILENT" -> "KEEP_REMOTE" to "KEEP_LOCAL"
-                        "SEND" -> "KEEP_LOCAL" to "KEEP_LOCAL"
-                        "RECEIVE" -> "KEEP_REMOTE" to "KEEP_REMOTE"
-                        "DISABLED" -> "DISABLED" to "DISABLED"
-                        else -> null to null
-                    }
-
-                if (forward != null && backward != null) {
-                    config
-                        .withValue("server.koreaderSyncStrategyForward", forward.toConfig("internal").getValue("internal"))
-                        .withValue("server.koreaderSyncStrategyBackward", backward.toConfig("internal").getValue("internal"))
-                        .withoutPath("server.koreaderSyncStrategy")
-                } else {
-                    config
-                }
-            }
-        ),
-        readMigrated = {
-            // This is a best-effort reverse mapping. It's not perfect but covers common cases.
-            when (koreaderSyncStrategyForward.value) {
-                KoreaderSyncConflictStrategy.PROMPT if koreaderSyncStrategyBackward.value == KoreaderSyncConflictStrategy.PROMPT -> KoreaderSyncLegacyStrategy.PROMPT
-                KoreaderSyncConflictStrategy.KEEP_REMOTE if koreaderSyncStrategyBackward.value == KoreaderSyncConflictStrategy.KEEP_LOCAL -> KoreaderSyncLegacyStrategy.SILENT
-                KoreaderSyncConflictStrategy.KEEP_LOCAL if koreaderSyncStrategyBackward.value == KoreaderSyncConflictStrategy.KEEP_LOCAL -> KoreaderSyncLegacyStrategy.SEND
-                KoreaderSyncConflictStrategy.KEEP_REMOTE if koreaderSyncStrategyBackward.value == KoreaderSyncConflictStrategy.KEEP_REMOTE -> KoreaderSyncLegacyStrategy.RECEIVE
-                else -> KoreaderSyncLegacyStrategy.DISABLED
-            }
-        },
-        setMigrated = { value ->
-            when (value) {
-                KoreaderSyncLegacyStrategy.PROMPT -> {
-                    koreaderSyncStrategyForward.value = KoreaderSyncConflictStrategy.PROMPT
-                    koreaderSyncStrategyBackward.value = KoreaderSyncConflictStrategy.PROMPT
-                }
-                KoreaderSyncLegacyStrategy.SILENT -> {
-                    koreaderSyncStrategyForward.value = KoreaderSyncConflictStrategy.KEEP_REMOTE // Remote is newer
-                    koreaderSyncStrategyBackward.value = KoreaderSyncConflictStrategy.KEEP_LOCAL  // Local is newer
-                }
-                KoreaderSyncLegacyStrategy.SEND -> {
-                    koreaderSyncStrategyForward.value = KoreaderSyncConflictStrategy.KEEP_LOCAL
-                    koreaderSyncStrategyBackward.value = KoreaderSyncConflictStrategy.KEEP_LOCAL
-                }
-                KoreaderSyncLegacyStrategy.RECEIVE -> {
-                    koreaderSyncStrategyForward.value = KoreaderSyncConflictStrategy.KEEP_REMOTE
-                    koreaderSyncStrategyBackward.value = KoreaderSyncConflictStrategy.KEEP_REMOTE
-                }
-                KoreaderSyncLegacyStrategy.DISABLED -> {
-                    koreaderSyncStrategyForward.value = KoreaderSyncConflictStrategy.DISABLED
-                    koreaderSyncStrategyBackward.value = KoreaderSyncConflictStrategy.DISABLED
-                }
-            }
-        },
-    )
-
-    val koreaderSyncPercentageTolerance: MutableStateFlow<Double> by DoubleSetting(
-        protoNumber = 65,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = true,
-        defaultValue = 0.000000000000001,
-        min = 0.000000000000001,
-        max = 1.0,
-        description = "Absolute tolerance for progress comparison",
-    )
-
     val jwtTokenExpiry: MutableStateFlow<Duration> by DurationSetting(
         protoNumber = 66,
         group = SettingGroup.AUTH,
@@ -888,14 +536,6 @@ class ServerConfig(
         privacySafe = true,
         defaultValue = 60.days,
         min = 0.seconds,
-    )
-
-    val webUIEnabled: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 68,
-        group = SettingGroup.WEB_UI,
-        privacySafe = true,
-        defaultValue = true,
-        requiresRestart = true,
     )
 
     val databaseType: MutableStateFlow<DatabaseType> by EnumSetting(
@@ -932,97 +572,6 @@ class ServerConfig(
         excludeFromBackup = true,
     )
 
-    val koreaderSyncStrategyForward: MutableStateFlow<KoreaderSyncConflictStrategy> by EnumSetting(
-        protoNumber = 73,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = true,
-        defaultValue = KoreaderSyncConflictStrategy.PROMPT,
-        enumClass = KoreaderSyncConflictStrategy::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("suwayomi.tachidesk.graphql.types.KoreaderSyncConflictStrategy")),
-        description = "Strategy to apply when remote progress is newer than local.",
-    )
-
-    val koreaderSyncStrategyBackward: MutableStateFlow<KoreaderSyncConflictStrategy> by EnumSetting(
-        protoNumber = 74,
-        group = SettingGroup.KOREADER_SYNC,
-        privacySafe = true,
-        defaultValue = KoreaderSyncConflictStrategy.DISABLED,
-        enumClass = KoreaderSyncConflictStrategy::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("suwayomi.tachidesk.graphql.types.KoreaderSyncConflictStrategy")),
-        description = "Strategy to apply when remote progress is older than local.",
-    )
-
-    val webUISubpath: MutableStateFlow<String> by StringSetting(
-        protoNumber = 75,
-        group = SettingGroup.WEB_UI,
-        privacySafe = true,
-        defaultValue = "",
-        pattern = "^(/[a-zA-Z0-9._-]+)*$".toRegex(),
-        description = "Serve WebUI under a subpath (e.g., /manga). Leave empty for root path. Must start with / if specified.",
-        requiresRestart = true,
-        excludeFromBackup = true,
-    )
-
-    val autoBackupIncludeManga: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 76,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = BackupFlags.DEFAULT.includeManga,
-    )
-
-    val autoBackupIncludeCategories: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 77,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = BackupFlags.DEFAULT.includeCategories,
-    )
-
-    val autoBackupIncludeChapters: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 78,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = BackupFlags.DEFAULT.includeChapters,
-    )
-
-    val autoBackupIncludeTracking: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 79,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = BackupFlags.DEFAULT.includeTracking,
-    )
-
-    val autoBackupIncludeHistory: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 80,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = BackupFlags.DEFAULT.includeHistory,
-    )
-
-    val autoBackupIncludeClientData: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 81,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = BackupFlags.DEFAULT.includeClientData,
-    )
-
-    val autoBackupIncludeServerSettings: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 82,
-        group = SettingGroup.BACKUP,
-        privacySafe = true,
-        defaultValue = BackupFlags.DEFAULT.includeServerSettings,
-    )
-
-    val opdsCbzMimetype: MutableStateFlow<CbzMediaType> by EnumSetting(
-        protoNumber = 83,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = CbzMediaType.MODERN,
-        enumClass = CbzMediaType::class,
-        typeInfo = SettingsRegistry.PartialTypeInfo(imports = listOf("suwayomi.tachidesk.graphql.types.CbzMediaType")),
-        excludeFromBackup = true,
-        description = "Controls the MimeType that Suwayomi sends in OPDS entries for CBZ archives. Also affects global CBZ download. Modern follows recent IANA standard (2017), while LEGACY (deprecated mimetype for .cbz) and COMPATIBLE (deprecated mimetype for all comic archives) might be more compatible with older clients.",
-    )
-
     val serveConversions: MutableStateFlow<Map<String, DownloadConversion>> by createDownloadConversionsMap(
         protoNumber = 84,
         key = "serveConversions"
@@ -1035,93 +584,6 @@ class ServerConfig(
         defaultValue = true,
         excludeFromBackup = true,
         description = "Use Hikari Connection Pool to connect to the database.",
-    )
-
-    val kcefEnabled: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 86,
-        group = SettingGroup.WEB_VIEW,
-        privacySafe = true,
-        defaultValue = !Platform.current.os.isMacOS,
-        validator = {
-            if (Platform.current.os.isMacOS) {
-                return@BooleanSetting "KCEF is not supported on MacOS"
-            }
-
-            return@BooleanSetting null
-        },
-        toValidValue = { !Platform.current.os.isMacOS && it },
-        description = "Enable the WebView via CEF (Chromium) - Not supported on MacOS",
-    )
-
-    val syncYomiEnabled: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 87,
-        defaultValue = false,
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = true
-    )
-
-    val syncYomiHost: MutableStateFlow<String> by StringSetting(
-        protoNumber = 88,
-        defaultValue = "",
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = false,
-    )
-
-    val syncYomiApiKey: MutableStateFlow<String> by StringSetting(
-        protoNumber = 89,
-        defaultValue = "",
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = false,
-    )
-
-    val syncDataManga: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 90,
-        defaultValue = true,
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = true,
-    )
-
-    val syncDataChapters: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 91,
-        defaultValue = true,
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = true,
-    )
-
-    val syncDataTracking: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 92,
-        defaultValue = true,
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = true,
-    )
-
-    val syncDataHistory: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 93,
-        defaultValue = true,
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = true,
-    )
-
-    val syncDataCategories: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 94,
-        defaultValue = true,
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = true,
-    )
-
-    val syncInterval: MutableStateFlow<Duration> by DurationSetting(
-        protoNumber = 95,
-        defaultValue = 0.seconds,
-        group = SettingGroup.SYNCYOMI,
-        privacySafe = true,
-    )
-
-    val opdsSkipChapterMetadataFeed: MutableStateFlow<Boolean> by BooleanSetting(
-        protoNumber = 96,
-        group = SettingGroup.OPDS,
-        privacySafe = true,
-        defaultValue = false,
-        description = "Skips the metadata feed and provides download/stream links directly in the chapter list. Improves compatibility with KOReader auto-downloader. KoSync strategies are applied, but PROMPT conflicts are ignored (treating local progress as priority)."
     )
 
     val extensionStores: MutableStateFlow<List<String>> by ListSetting<String>(

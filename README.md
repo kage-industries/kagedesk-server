@@ -1,3 +1,9 @@
+> [!NOTE]
+> This is the server inside [Kage](https://github.com/kage-industries/kage), a fork of
+> [Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server). The `kage` branch keeps only what
+> runs Tachiyomi extensions, so there is no web page, tracking, sync, backup, OPDS or tray icon.
+> The rest of this file describes the original.
+
 
 | Build                                                                                         | Stable                                                                                                                                                                   | Preview                                                                                                                                                                                                                                           | Support Server |
 |-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|

@@ -8,10 +8,6 @@ repositories {
     mavenCentral()
 }
 
-dependencies {
-    implementation(libs.zip4j)
-}
-
 java {
     val javaVersion = JavaVersion.toVersion(libs.versions.jvmTarget.get())
     sourceCompatibility = javaVersion

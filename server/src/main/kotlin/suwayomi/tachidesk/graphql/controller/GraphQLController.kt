@@ -12,11 +12,9 @@ import io.javalin.http.Context
 import io.javalin.http.HttpStatus
 import io.javalin.websocket.WsConfig
 import suwayomi.tachidesk.graphql.server.TachideskGraphQLServer
-import suwayomi.tachidesk.graphql.server.TemporaryFileStorage
 import suwayomi.tachidesk.graphql.types.AuthMode
 import suwayomi.tachidesk.server.JavalinSetup.future
 import suwayomi.tachidesk.server.serverConfig
-import kotlin.io.path.inputStream
 
 object GraphQLController {
     private val server = TachideskGraphQLServer.create()
@@ -60,13 +58,6 @@ object GraphQLController {
     fun playground(ctx: Context) {
         ctx.contentType(ContentType.TEXT_HTML)
         ctx.result(javaClass.getResourceAsStream("/graphql-playground.html")!!)
-    }
-
-    fun retrieveFile(ctx: Context) {
-        val stored = TemporaryFileStorage.retrieveFile(ctx.pathParam("file"))
-        ctx.contentType("application/octet-stream")
-        ctx.header("Content-Disposition", """attachment; filename="${stored.filename}"""")
-        ctx.result(stored.path.inputStream())
     }
 
     fun webSocket(ws: WsConfig) {

@@ -15,8 +15,6 @@ import suwayomi.tachidesk.graphql.dataLoaders.ChapterDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.ChapterFlagCountForMangaDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.ChapterMetaDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.ChaptersForMangaDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.DisplayScoreForTrackRecordDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.DisplayScoreForTrackSearchDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.ExtensionDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.ExtensionForSourceDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.ExtensionStoreDataLoader
@@ -36,13 +34,6 @@ import suwayomi.tachidesk.graphql.dataLoaders.MangaMetaDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.SourceDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.SourceMetaDataLoader
 import suwayomi.tachidesk.graphql.dataLoaders.SourcesForExtensionDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.TrackRecordDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.TrackRecordsForMangaIdDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.TrackRecordsForTrackerIdDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.TrackerDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.TrackerScoresDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.TrackerStatusesDataLoader
-import suwayomi.tachidesk.graphql.dataLoaders.TrackerTokenExpiredDataLoader
 
 class TachideskDataLoaderRegistryFactory {
     companion object {
@@ -74,15 +65,6 @@ class TachideskDataLoaderRegistryFactory {
                 ExtensionForSourceDataLoader(),
                 ExtensionsForExtensionStore(),
                 ExtensionStoreDataLoader(),
-                TrackerDataLoader(),
-                TrackerStatusesDataLoader(),
-                TrackerScoresDataLoader(),
-                TrackerTokenExpiredDataLoader(),
-                TrackRecordsForMangaIdDataLoader(),
-                DisplayScoreForTrackRecordDataLoader(),
-                DisplayScoreForTrackSearchDataLoader(),
-                TrackRecordsForTrackerIdDataLoader(),
-                TrackRecordDataLoader(),
             )
     }
 }

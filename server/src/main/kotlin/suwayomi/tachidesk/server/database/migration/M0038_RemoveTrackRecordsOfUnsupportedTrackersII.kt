@@ -8,12 +8,11 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
-import suwayomi.tachidesk.manga.impl.track.tracker.TrackerManager
 
 @Suppress("ClassName", "unused")
 class M0038_RemoveTrackRecordsOfUnsupportedTrackersII : SQLMigration() {
     override val sql: String =
         """
-        DELETE FROM TRACKRECORD WHERE SYNC_ID NOT IN (${TrackerManager.MYANIMELIST}, ${TrackerManager.ANILIST}, ${TrackerManager.MANGA_UPDATES})
+        DELETE FROM TRACKRECORD WHERE SYNC_ID NOT IN (1, 2, 7)
         """.trimIndent()
 }

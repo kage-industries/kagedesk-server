@@ -1,4 +1,3 @@
-import de.undercouch.gradle.tasks.download.Download
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.time.Instant
 
@@ -22,11 +21,6 @@ plugins {
     alias(libs.plugins.shadowjar)
     id(
         libs.plugins.buildconfig
-            .get()
-            .pluginId,
-    )
-    id(
-        libs.plugins.jte
             .get()
             .pluginId,
     )
@@ -59,9 +53,6 @@ dependencies {
     // Exposed Migrations
     implementation(libs.exposed.migrations)
 
-    // tray icon
-    implementation(libs.bundles.systemtray)
-
     // dependencies of Mihon (Tachiyomi) extensions, some are duplicate, keeping it here for reference
     implementation(libs.injekt)
     implementation(libs.okhttp.core)
@@ -80,7 +71,6 @@ dependencies {
 
     // Disk & File
     implementation(libs.cache4k)
-    implementation(libs.zip4j)
     implementation(libs.commonscompress)
     implementation(libs.junrar)
 
@@ -90,9 +80,6 @@ dependencies {
     // AndroidCompat
     implementation(projects.androidCompat)
     implementation(projects.androidCompat.config)
-
-    // i18n
-    implementation(projects.server.i18n)
 
     // Settings module
     implementation(projects.server.serverConfig)
@@ -108,12 +95,6 @@ dependencies {
     implementation(libs.cronUtils)
 
     implementation(libs.jwt)
-
-    compileOnly(libs.kte)
-}
-
-jte {
-    generate()
 }
 
 application {
@@ -155,12 +136,8 @@ buildConfig {
     buildConfigField("String", "BUILD_TYPE", quoteWrap(if (System.getenv("ProductBuildType") == "Stable") "Stable" else "Preview"))
     buildConfigField("long", "BUILD_TIME", Instant.now().epochSecond.toString())
 
-    buildConfigField("String", "WEBUI_TAG", quoteWrap(webUIRevisionTag))
-
-    buildConfigField("String", "GITHUB", quoteWrap("https://github.com/Suwayomi/Suwayomi-Server"))
+    buildConfigField("String", "GITHUB", quoteWrap("https://github.com/kage-industries/suwayomi"))
     buildConfigField("String", "DISCORD", quoteWrap("https://discord.gg/DDZdqZWaHA"))
-    buildConfigField("String", "JCEF_VERSION", quoteWrap(libs.versions.jcef.get()))
-    buildConfigField("String", "JCEF_JBR_RELEASE", quoteWrap(webviewJbrRelease))
 }
 
 tasks {
@@ -174,7 +151,6 @@ tasks {
                 "Specification-Version" to getTachideskVersion(),
                 "Implementation-Version" to getTachideskRevision(),
                 "Multi-Release" to true, // needed for polyglot
-                "X-JBR-Release" to webviewJbrRelease,
             )
         }
         archiveBaseName.set(rootProject.name)
@@ -218,50 +194,6 @@ tasks {
 
     named<Copy>("processResources") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
-        mustRunAfter("downloadWebUI")
-    }
-
-    register<Download>("downloadWebUI") {
-        src("https://github.com/Suwayomi/Suwayomi-WebUI-preview/releases/download/$webUIRevisionTag/Suwayomi-WebUI-$webUIRevisionTag.zip")
-        dest("src/main/resources/WebUI.zip")
-
-        fun shouldOverwrite(): Boolean {
-            val zipPath = project.projectDir.absolutePath + "/src/main/resources/WebUI.zip"
-            val zipFile = net.lingala.zip4j.ZipFile(zipPath)
-
-            var shouldOverwrite = true
-            if (zipFile.isValidZipFile) {
-                val zipRevision =
-                    zipFile.getInputStream(zipFile.getFileHeader("revision")).bufferedReader().use {
-                        it.readText().trim()
-                    }
-
-                if (zipRevision == webUIRevisionTag) {
-                    shouldOverwrite = false
-                }
-            }
-
-            return shouldOverwrite
-        }
-
-        overwrite(shouldOverwrite())
-    }
-
-    register("runElectron") {
-        group = "application"
-        finalizedBy(run)
-        doFirst {
-            application.applicationDefaultJvmArgs =
-                listOf(
-                    "-Dsuwayomi.tachidesk.config.server.webUIInterface=electron",
-                    // Change this to the installed electron application
-                    "-Dsuwayomi.tachidesk.config.server.electronPath=/usr/bin/electron",
-                )
-        }
-    }
-
-    runKtlintCheckOverMainSourceSet {
-        mustRunAfter(generateJte)
     }
 
     compileKotlin {

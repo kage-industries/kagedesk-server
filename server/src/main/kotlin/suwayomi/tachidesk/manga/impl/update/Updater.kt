@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import suwayomi.tachidesk.global.impl.sync.SyncManager
 import suwayomi.tachidesk.manga.impl.Category
 import suwayomi.tachidesk.manga.impl.CategoryManga
 import suwayomi.tachidesk.manga.impl.Manga
@@ -338,8 +337,6 @@ class Updater : IUpdater {
         forceAll: Boolean,
     ) {
         scope.launch {
-            SyncManager.ensureSync()
-
             saveLastUpdateTimestamp()
 
             if (clear == true) {

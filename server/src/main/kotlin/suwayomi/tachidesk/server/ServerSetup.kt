@@ -10,7 +10,6 @@ package suwayomi.tachidesk.server
 import android.os.Looper
 import ch.qos.logback.classic.Level
 import com.typesafe.config.ConfigRenderOptions
-import dorkbox.updates.Updates
 import eu.kanade.tachiyomi.App
 import eu.kanade.tachiyomi.createAppModule
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -25,18 +24,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.bouncycastle.jce.provider.BouncyCastleProvider
-import org.cef.network.CefCookieManager
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.dsl.module
-import suwayomi.tachidesk.global.impl.KcefWebView.Companion.toCefCookie
-import suwayomi.tachidesk.global.impl.sync.SyncManager
 import suwayomi.tachidesk.graphql.types.DatabaseType
-import suwayomi.tachidesk.i18n.LocalizationHelper
-import suwayomi.tachidesk.manga.impl.backup.proto.ProtoBackupExport
 import suwayomi.tachidesk.manga.impl.download.DownloadManager
 import suwayomi.tachidesk.manga.impl.extension.Extension
 import suwayomi.tachidesk.manga.impl.extension.ExtensionStoreService
@@ -47,16 +40,15 @@ import suwayomi.tachidesk.server.database.databaseUp
 import suwayomi.tachidesk.server.generated.BuildConfig
 import suwayomi.tachidesk.server.settings.SettingsRegistry
 import suwayomi.tachidesk.server.util.AppMutex.handleAppMutex
-import suwayomi.tachidesk.server.util.CEFManager
 import suwayomi.tachidesk.server.util.ConfigTypeRegistration
 import suwayomi.tachidesk.server.util.ExitCode
-import suwayomi.tachidesk.server.util.SystemTray
 import suwayomi.tachidesk.server.util.shutdownApp
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import xyz.nulldev.androidcompat.AndroidCompat
 import xyz.nulldev.androidcompat.AndroidCompatInitializer
 import xyz.nulldev.androidcompat.androidCompatModule
+import xyz.nulldev.androidcompat.webkit.CefHelper
 import xyz.nulldev.androidcompat.webkit.KcefWebViewProvider
 import xyz.nulldev.ts.config.ApplicationRootDir
 import xyz.nulldev.ts.config.BASE_LOGGER_NAME
@@ -82,10 +74,6 @@ class ApplicationDirs(
         get() = serverConfig.downloadsPath.value.ifBlank { "$dataRoot/downloads" }
     val localMangaRoot
         get() = serverConfig.localSourcePath.value.ifBlank { "$dataRoot/local" }
-    val webUIRoot = "$dataRoot/webUI"
-    val webUIServe = "$tempRoot/webUI-serve"
-    val automatedBackupRoot
-        get() = serverConfig.backupPath.value.ifBlank { "$dataRoot/backups" }
 
     val tempThumbnailCacheRoot = "$tempRoot/thumbnails"
     val tempMangaCacheRoot = "$tempRoot/manga-cache"
@@ -235,27 +223,7 @@ fun applicationSetup() {
             module {
                 single<KcefWebViewProvider.InitBrowserHandler> {
                     object : KcefWebViewProvider.InitBrowserHandler {
-                        override fun init(provider: KcefWebViewProvider) {
-                            val networkHelper = Injekt.get<NetworkHelper>()
-                            val logger = KotlinLogging.logger {}
-                            logger.info { "Start loading cookies" }
-                            CefCookieManager.getGlobalManager().apply {
-                                val cookies = networkHelper.cookieStore.getStoredCookies()
-                                for (cookie in cookies) {
-                                    try {
-                                        if (!setCookie(
-                                                "https://" + cookie.domain,
-                                                cookie.toCefCookie(),
-                                            )
-                                        ) {
-                                            throw Exception()
-                                        }
-                                    } catch (e: Exception) {
-                                        logger.warn(e) { "Loading cookie ${cookie.name} failed" }
-                                    }
-                                }
-                            }
-                        }
+                        override fun init(provider: KcefWebViewProvider) = Unit
                     }
                 }
             },
@@ -323,12 +291,6 @@ fun applicationSetup() {
     // calculation depends on String.lowercase()
     Locale.setDefault(Locale.ENGLISH)
 
-    // Initialize the localization service
-    LocalizationHelper.initialize()
-    logger.debug {
-        "Localization service initialized. Supported languages: ${LocalizationHelper.getSupportedLocales()}"
-    }
-
     runBlocking {
         runMigrations(applicationDirs) {
             databaseUp()
@@ -367,25 +329,6 @@ fun applicationSetup() {
             LocalSource.register()
         },
         ignoreInitialValue = true,
-    )
-
-    // create system tray
-    Updates.ENABLE = false
-    serverConfig.subscribeTo(
-        serverConfig.systemTrayEnabled,
-        { systemTrayEnabled ->
-            try {
-                if (systemTrayEnabled) {
-                    SystemTray.create()
-                } else {
-                    SystemTray.remove()
-                }
-            } catch (e: Throwable) {
-                // cover both java.lang.Exception and java.lang.Error
-                logger.error(e) { "Failed to create/remove SystemTray due to" }
-            }
-        },
-        ignoreInitialValue = false,
     )
 
     setLogLevelFor("org.eclipse.jetty", Level.OFF)
@@ -451,18 +394,11 @@ fun applicationSetup() {
     val updater = Injekt.get<IUpdater>()
     (updater as Updater).scheduleUpdateTask()
 
-    // start automated backups
-    ProtoBackupExport.scheduleAutomatedBackupTask()
-
     // start DownloadManager and restore + resume downloads
     DownloadManager.restoreAndResumeDownloads()
 
-    SyncManager.scheduleSyncTask()
-
-    // asynchronously initialize CEF
-    GlobalScope.launch {
-        CEFManager.init()
-    }
+    // There is no built-in browser. Without this, an extension that opens a WebView would wait forever
+    CefHelper.cefApp.value = Result.failure(CefHelper.CefException("There is no built-in browser"))
 
     serverConfig.subscribeTo(
         serverConfig.extensionStores,

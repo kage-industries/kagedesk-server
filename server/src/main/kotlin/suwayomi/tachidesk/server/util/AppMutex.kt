@@ -14,7 +14,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request.Builder
 import suwayomi.tachidesk.global.impl.AboutDataClass
 import suwayomi.tachidesk.server.serverConfig
-import suwayomi.tachidesk.server.util.Browser.openInBrowser
 import suwayomi.tachidesk.server.util.ExitCode.MutexCheckFailedAnotherAppRunning
 import suwayomi.tachidesk.server.util.ExitCode.MutexCheckFailedTachideskRunning
 import uy.kohesive.injekt.injectLazy
@@ -75,9 +74,6 @@ object AppMutex {
 
             AppMutexState.TachideskInstanceRunning -> {
                 logger.info { "Another instance of Suwayomi-Server is running on $appIP:${serverConfig.port.value}" }
-
-                logger.info { "Probably user thought Suwayomi-Server is closed so, opening webUI in browser again." }
-                openInBrowser()
 
                 logger.info { "Aborting startup." }
 

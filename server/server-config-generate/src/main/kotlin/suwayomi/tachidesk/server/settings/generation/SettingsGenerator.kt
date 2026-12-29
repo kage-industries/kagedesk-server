@@ -56,8 +56,6 @@ object SettingsGenerator {
         outputDir: File,
         testOutputDir: File,
         graphqlOutputDir: File,
-        backupSettingsOutputDir: File,
-        backupSettingsHandlerOutputDir: File,
     ) {
         val settings = SettingsRegistry.getAll()
 
@@ -74,11 +72,5 @@ object SettingsGenerator {
 
         val settingsTypeFile = graphqlOutputDir.resolve("SettingsType.kt")
         SettingsGraphqlTypeGenerator.generate(settings, settingsTypeFile)
-
-        val backupServerSettingsFile = backupSettingsOutputDir.resolve("BackupServerSettings.kt")
-        SettingsBackupServerSettingsGenerator.generate(settings, backupServerSettingsFile)
-
-        val backupSettingsHandlerFile = backupSettingsHandlerOutputDir.resolve("BackupSettingsHandler.kt")
-        SettingsBackupSettingsHandlerGenerator.generate(settings, backupSettingsHandlerFile)
     }
 }

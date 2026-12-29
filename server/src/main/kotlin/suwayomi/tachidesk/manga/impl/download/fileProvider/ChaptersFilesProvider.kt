@@ -14,14 +14,11 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.impl.Page
 import suwayomi.tachidesk.manga.impl.chapter.getChapterDownloadReady
 import suwayomi.tachidesk.manga.impl.download.model.DownloadQueueItem
-import suwayomi.tachidesk.manga.impl.util.KoreaderHelper
 import suwayomi.tachidesk.manga.impl.util.createComicInfoFile
 import suwayomi.tachidesk.manga.impl.util.getChapterCachePath
-import suwayomi.tachidesk.manga.impl.util.getChapterCbzPath
 import suwayomi.tachidesk.manga.impl.util.getChapterDownloadPath
 import suwayomi.tachidesk.manga.impl.util.storage.ImageResponse
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -186,19 +183,6 @@ abstract class ChaptersFilesProvider<Type : FileType>(
         )
 
         handleSuccessfulDownload()
-
-        // Calculate and save Koreader hash for CBZ files
-        val chapterFile = File(getChapterCbzPath(mangaId, chapterId))
-        if (chapterFile.exists()) {
-            val koreaderHash = KoreaderHelper.hashContents(chapterFile)
-            if (koreaderHash != null) {
-                transaction {
-                    ChapterTable.update({ ChapterTable.id eq chapterId }) {
-                        it[ChapterTable.koreaderHash] = koreaderHash
-                    }
-                }
-            }
-        }
 
         File(cacheChapterDir).deleteRecursively()
 
