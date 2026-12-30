@@ -84,9 +84,7 @@ tasks {
                 "Multi-Release" to true, // needed for polyglot
             )
         }
-        archiveBaseName.set(rootProject.name)
-        archiveVersion.set(getTachideskVersion())
-        archiveClassifier.set("")
+        archiveFileName.set("kagedesk-server.jar")
         destinationDirectory.set(File("$rootDir/server/build"))
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mergeServiceFiles("META-INF/services")

@@ -1,4 +1,4 @@
-rootProject.name = System.getenv("ProductName") ?: "Suwayomi-Server"
+rootProject.name = "kagedesk-server"
 
 include("server")
 
