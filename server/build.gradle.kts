@@ -90,6 +90,10 @@ tasks {
         destinationDirectory.set(File("$rootDir/server/build"))
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mergeServiceFiles("META-INF/services")
+        // Language data of the JavaScript engine, only for Intl, which QuickJs.java turns off
+        val languageData = "org/graalvm/shadowed/com/ibm/icu/impl/data/icudata"
+        listOf("brkitr", "coll", "curr", "lang", "rbnf", "region", "translit", "unit").forEach { exclude("$languageData/$it/**") }
+        exclude("$languageData/*.cnv", "$languageData/unames.icu")
         dependencies {
             // The deprecated GraalVM js-community POM chain declares `<type>pom</type>`
             // dependencies, which puts literal .pom artifacts on the resolved classpath.

@@ -19,6 +19,8 @@ public final class QuickJs implements Closeable {
                 .allowHostAccess(HostAccess.ALL)
                 .allowPolyglotAccess(PolyglotAccess.NONE)
                 .allowHostClassLoading(false)
+                // QuickJS has no Intl either. The build leaves out the language data it needs.
+                .option("js.intl-402", "false")
                 .build();
         context.enter();
     }

@@ -42,9 +42,6 @@ dependencies {
     // Kotlin wrapper around Java Preferences, makes certain things easier
     implementation(libs.bundles.settings)
 
-    // Android version of SimpleDateFormat
-    implementation(libs.icu4j)
-
     // OpenJDK lacks native JPEG encoder and native WEBP decoder
     implementation(libs.bundles.twelvemonkeys)
     implementation(libs.imageio.webp)
