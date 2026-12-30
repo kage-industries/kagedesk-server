@@ -30,6 +30,9 @@ dependencies {
     implementation(libs.bundles.shared)
     testImplementation(libs.bundles.sharedTest)
 
+    // Error reports
+    implementation(libs.sentry)
+
     // OkHttp
     implementation(libs.bundles.okhttp)
     implementation(libs.okio)

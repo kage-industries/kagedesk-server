@@ -62,6 +62,8 @@ typealias Route = suspend (Request) -> Response
 /**
  * Serves [routes], whose keys look like `GET /version`. Only this device can connect. Other apps
  * can too, so every request needs the header `Authorization: Bearer <password>`.
+ *
+ * The status is 4xx when the request is wrong, 502 when a site fails, and 500 for a bug, which is reported.
  */
 fun startHttp(
     port: Int,
@@ -108,7 +110,12 @@ private fun answer(
         } catch (error: Throwable) {
             // Also errors such as NoClassDefFoundError, which a broken extension can cause
             logger.error(error) { "\"$name\" failed" }
-            status = 500
+            if (error.isSiteFailure()) {
+                status = 502
+            } else {
+                status = 500
+                report(error, name, exchange.requestHeaders.getFirst("sentry-trace"))
+            }
             respond(mapOf("error" to (error.message ?: error.toString())))
         }
     exchange.responseHeaders.set("Content-Type", response.type)

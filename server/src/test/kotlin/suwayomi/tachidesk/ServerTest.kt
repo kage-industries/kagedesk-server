@@ -7,18 +7,27 @@ package suwayomi.tachidesk
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
+import io.sentry.Sentry
+import io.sentry.SentryEvent
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import org.junit.jupiter.api.AfterAll
+import java.io.IOException
 import java.net.URI
+import java.net.UnknownHostException
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ServerTest {
     @Test
@@ -45,6 +54,48 @@ class ServerTest {
         // A broken extension can lack a class
         assertEquals("""{"error":"Some/Class"}""", send("GET", "/broken").body())
         assertEquals(500, send("GET", "/broken").statusCode())
+    }
+
+    @Test
+    fun `tells a failing site from a bug`() {
+        assertEquals(502, send("GET", "/offline").statusCode())
+        assertTrue(HttpException(403).isSiteFailure())
+        assertTrue(IOException(UnknownHostException("example.com")).isSiteFailure())
+        assertTrue(IOException(HttpException(503)).isSiteFailure())
+        assertFalse(IOException(NullPointerException()).isSiteFailure())
+        assertFalse(IllegalStateException().isSiteFailure())
+    }
+
+    @Test
+    fun `reports a bug with the trace of Kage, but not a failing site`() {
+        val events = CopyOnWriteArrayList<SentryEvent>()
+        Sentry.init { options ->
+            options.dsn = "https://key@example.com/1"
+            options.setBeforeSend { event, _ ->
+                events.add(event)
+                null
+            }
+        }
+        try {
+            send("GET", "/offline")
+            send("GET", "/hello")
+            send("GET", "/broken", trace = "0123456789abcdef0123456789abcdef-0123456789abcdef")
+            // An extension can also fail on a thread of its own
+            thread { throw IllegalStateException("Alone") }.join()
+        } finally {
+            Sentry.close()
+        }
+        val (event, alone) = events
+        assertEquals(2, events.size)
+        assertEquals("Alone", alone.throwable?.message)
+        assertEquals("GET /broken", event.transaction)
+        assertTrue(event.throwable is NoClassDefFoundError)
+        assertEquals(
+            "0123456789abcdef0123456789abcdef",
+            event.contexts.trace
+                ?.traceId
+                .toString(),
+        )
     }
 
     private class Box(
@@ -104,6 +155,7 @@ class ServerTest {
                 "secret",
                 mapOf(
                     "GET /hello" to { request -> respond(mapOf("hello" to request["name"])) },
+                    "GET /offline" to { _ -> throw UnknownHostException("example.com") },
                     "GET /broken" to { _ -> throw NoClassDefFoundError("Some/Class") },
                     "POST /read" to { request -> respond(request.read<InstallRequest>()) },
                 ),
@@ -118,12 +170,14 @@ class ServerTest {
             path: String,
             login: String? = "Bearer secret",
             body: String = "",
+            trace: String? = null,
         ): HttpResponse<String> {
             val request =
                 HttpRequest
                     .newBuilder(URI("http://127.0.0.1:${server.address.port}$path"))
                     .method(method, HttpRequest.BodyPublishers.ofString(body))
             login?.let { request.header("Authorization", it) }
+            trace?.let { request.header("sentry-trace", it) }
             return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString())
         }
     }

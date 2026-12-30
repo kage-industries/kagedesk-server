@@ -18,6 +18,7 @@ import kotlin.io.path.Path
 fun main() {
     val port = setting("port").toInt()
     startAndroid()
+    System.getProperty("suwayomi.sentryDsn")?.let { startReports(it, System.getProperty("suwayomi.environment")) }
     val extensions = Extensions(Path(ApplicationRootDir, "extensions"), Injekt.get<NetworkHelper>().client)
     startHttp(port, setting("password"), routes(extensions))
     KotlinLogging.logger {}.info { "Ready on port $port" }
